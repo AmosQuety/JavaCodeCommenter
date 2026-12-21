@@ -22,9 +22,9 @@ Seen on 2026-12-21 in a `generate --dry-run` over a real Quarkus audit package (
 
 ## Release and documentation
 
-- Maven Central: `pom.xml` sets `autoPublish` to `false`, so each release waits in the Central Portal until someone presses Publish. 1.1.0 was not on Central on 2026-12-21; the GitHub release jar was.
-- README still says "Once a version is on Maven Central", lists "Publish to Maven Central" as open in the roadmap, and only explains building from source. Add a section on installing the CLI jar from Central or the GitHub release, and the `javacc` alias.
-- The README's CI example builds from a git clone; use the released jar once it is on Central.
+- Maven Central: `pom.xml` sets `autoPublish` to `false`, so each release waits in the Central Portal until someone presses Publish. 1.1.0 was published there on 2026-12-21 and `javacodecommenter-1.1.0-all.jar` is served from Central. Remember the manual Publish step for every release, or consider `autoPublish` once releases are trusted.
+- README still says "Once a version is on Maven Central", lists "Publish to Maven Central" as open in the roadmap, and only explains building from source. Now that 1.1.0 is on Central, add a section on installing the CLI jar from Central or the GitHub release, and the `javacc` alias, and tick the roadmap item.
+- The README's CI example builds from a git clone; switch it to download the released jar from Central.
 - Name clash: `javacc` is also the Java Compiler Compiler in apt. The README alias is fine, but the install section should say not to `apt install javacc`.
 
 ## Not verified yet
