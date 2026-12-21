@@ -53,7 +53,8 @@ Brings JavaCodeCommenter level with PyCodeCommenter's deterministic features.
   file only if its code is unchanged. `--list` lists the items and changes nothing,
   which is also what happens without a terminal.
 
-- **Maven Central release setup**: POM metadata (licence, developer, SCM), sources
+- **Maven Central release setup** under the group ID `io.github.amosquety`
+  (the Java packages are unchanged): POM metadata (licence, developer, SCM), sources
   and Javadoc JARs on every build, GPG signing and Central Portal upload in a
   `release` profile, and a release workflow that runs on `v*` tags.
 

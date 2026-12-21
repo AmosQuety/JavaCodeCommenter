@@ -254,6 +254,16 @@ Coverage is `(documented methods + documented types) / (methods + types) × 100`
 
 ## Library Usage
 
+Once a version is on Maven Central, add it as a dependency (the Java packages stay `com.amosquety.javacodecommenter`):
+
+```xml
+<dependency>
+    <groupId>io.github.amosquety</groupId>
+    <artifactId>javacodecommenter</artifactId>
+    <version>1.0.0</version>
+</dependency>
+```
+
 ```java
 import com.amosquety.javacodecommenter.JavaCodeCommenter;
 import com.amosquety.javacodecommenter.model.CoverageReport;
@@ -413,7 +423,7 @@ Built by **Nabasa Amos** (AmosQuety), author of the Python equivalent, [PyCodeCo
 
 ## Cutting a Release
 
-Releases go to the [Maven Central Portal](https://central.sonatype.com/) from GitHub Actions. The repository needs four secrets (Settings → Secrets and variables → Actions):
+Releases go to the [Maven Central Portal](https://central.sonatype.com/) from GitHub Actions, under the `io.github.amosquety` namespace, which the Portal verifies through the AmosQuety GitHub account. The repository needs four secrets (Settings → Secrets and variables → Actions):
 
 | Secret | What it holds |
 |---|---|
