@@ -159,12 +159,20 @@ class JavaSourceParserTest {
 
                     // TODO remove this
                     void stale() {}
+
+                    // // nested slashes
+                    void nested() {}
+
+                    // ---------------
+                    void ruler() {}
                 }
                 """).extractMethods();
 
         assertEquals("Work out the total after any discount.", methods.get(0).getCommentSummary().orElseThrow());
         assertFalse(methods.get(1).getCommentSummary().isPresent());
         assertFalse(methods.get(2).getCommentSummary().isPresent());
+        assertEquals("Nested slashes.", methods.get(3).getCommentSummary().orElseThrow());
+        assertFalse(methods.get(4).getCommentSummary().isPresent());
     }
 
     /**

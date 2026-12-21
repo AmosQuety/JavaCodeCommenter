@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Java 17+](https://img.shields.io/badge/Java-17%2B-blue.svg)](https://adoptium.net/)
 
-**JavaCodeCommenter** writes and checks Javadoc. It reads your code to fill in what the code itself can prove — parameter names, the condition under which an exception is thrown, what a boolean method tests — keeps anything you already wrote, and adds only the tags that are missing. It also validates existing Javadoc against the code and measures documentation coverage.
+**JavaCodeCommenter** writes and checks Javadoc. It reads your code to fill in what the code itself can prove — parameter names, the condition under which an exception is thrown, what a boolean method tests — keeps anything you already wrote, adds only the tags that are missing, and clearly marks what only a person can say. `javacc review` then walks you through those gaps. It also validates existing Javadoc against the code and measures documentation coverage.
 
 It is the Java equivalent of [PyCodeCommenter](https://github.com/AmosQuety/PyCodeCommenter). It is fully deterministic and rule-based — no AI services, no network calls. Every result is reproducible.
 
@@ -47,8 +47,8 @@ public class Billing {
      * Calculate what the customer owes after VAT and any discount.
      *
      * @param invoiceId the unique identifier for the invoice
-     * @param discount the discount
-     * @return the double result
+     * @param discount the double value
+     * @return TODO(javacodecommenter): describe
      * @throws IllegalArgumentException if {@code invoice == null}
      */
     public double totalDue(String invoiceId, double discount) {
@@ -58,8 +58,8 @@ public class Billing {
     /**
      * Checks whether this is overdue.
      *
-     * @param invoice the invoice
-     * @param today the today
+     * @param invoice TODO(javacodecommenter): describe
+     * @param today TODO(javacodecommenter): describe
      * @return {@code true} if {@code today.isAfter(invoice.dueDate())}, otherwise {@code false}
      */
     public boolean isOverdue(Invoice invoice, LocalDate today) {
@@ -68,13 +68,29 @@ public class Billing {
 }
 ```
 
-The summary comes from your comment, which stays where it is. The throw condition and the boolean check are read straight from the code. Nothing else in the file changes — not a space. Every run ends with a summary:
+The summary comes from your comment, which stays where it is. The throw condition and the boolean check are read straight from the code. Nothing is guessed: what the code can't say is marked `TODO(javacodecommenter)`, and nothing else in the file changes — not a space. Every run ends with a summary:
 
 ```text
 Summary: 3 Javadoc comments written, 0 completed, in 1 of 1 file.
   2 details taken straight from the code
   1 summary taken from the comment above (comment left in place)
-Next: run `javacc validate Billing.java` to check the result.
+  3 gaps left as "TODO(javacodecommenter)" for you to fill
+Next: fill the gaps with `javacc review Billing.java`, then run `javacc validate Billing.java`.
+```
+
+Then `javacc review Billing.java` goes through each gap, and offers to remove the comment the new summary now repeats:
+
+```text
+Billing.java:6 in totalDue
+  repeated comment: // Calculate what the customer owes after VAT and any discount
+Remove this comment now that the Javadoc says the same? [y/N/q]: y
+
+Billing.java:12 in totalDue
+  gap: @return TODO(javacodecommenter): describe
+[f]ill, [s]kip, [q]uit: f
+New text: the amount due, VAT included
+...
+Saved Billing.java: 3 filled, 1 removed.
 ```
 
 ---
@@ -86,6 +102,8 @@ Next: run `javacc validate Billing.java` to check the result.
 | Preview the Javadoc that would be written (changes nothing) | `javacc generate src/main/java --dry-run` |
 | Write it into the files | `javacc generate src/main/java --in-place` |
 | Write a documented copy, leaving the originals alone | `javacc generate src/main/java --output-dir documented/` |
+| Fill the gaps the code can't state, one by one | `javacc review src/main/java` |
+| List what still needs a person (changes nothing) | `javacc review src/main/java --list` |
 | Validate Javadoc against the code | `javacc validate src/main/java` |
 | Measure documentation coverage | `javacc coverage src/main/java` |
 | Fail CI below a coverage threshold | `javacc coverage src/main/java --fail-below 80` |
@@ -106,8 +124,8 @@ $ javacc validate Orders.java
 ```diff
       * @param customerId the customer placing the order
       * @param sku the product
-+     * @param quantity the quantity
-+     * @return the order result
++     * @param quantity the int value
++     * @return TODO(javacodecommenter): describe
 +     * @throws IllegalArgumentException if {@code quantity <= 0}
       */
 ```
@@ -146,6 +164,7 @@ alias javacc='java -jar /path/to/target/javacodecommenter-1.0.0.jar'
 ### The Solution
 
 - **Facts first.** Parameter names, throw conditions, declared and thrown exceptions and boolean checks are read from the code.
+- **Gaps are marked, not guessed.** What the code can't state, such as what a return value means, is left as `TODO(javacodecommenter): describe` for you to fill with `javacc review`. Until then, `validate` reports it and `coverage --strict` doesn't count it.
 - **Your words are never overwritten.** Existing Javadoc keeps all its text; only missing tags (and a missing summary sentence) are added. A `//` comment above an undocumented method becomes its summary and stays in place.
 - **Your code is never touched.** Only comment lines are written. Before any file is saved, the result is parsed again and compared with the original, comments ignored; if anything else would change, nothing is written.
 - **Validation and coverage** catch drift and measure progress, with JSON and Markdown output and CI exit codes.
@@ -160,7 +179,7 @@ alias javacc='java -jar /path/to/target/javacodecommenter-1.0.0.jar'
 - **Completes existing Javadoc**: adds missing `@param`, `@return` and `@throws` tags in their usual order, and a summary sentence where there is none.
 - **Facts from the code**: `if (x == null) throw new IllegalArgumentException(...)` becomes `@throws IllegalArgumentException if {@code x == null}`; undeclared exceptions thrown in the body are documented too; `return a > b;` in a boolean method becomes `{@code true} if {@code a > b}, otherwise {@code false}`.
 - **Summary from a comment**: a plain `//` or `/* */` comment directly above a declaration becomes the summary. Comments that look like code, `TODO`s or directives are ignored.
-- Other descriptions are inferred from names and types (for example `userId` → "the unique identifier for the user").
+- **Gaps are marked.** A parameter is described from a known naming convention (`id`, `userId` → "the unique identifier for the user", `imageUrl`, `errorCount`…) or, for simple types, its type (`int` → "the int value", `List<Role>` → "the list of roles"). A return value, an exception whose reason the code doesn't show, and any parameter that matches nothing get `TODO(javacodecommenter): describe`. A few exceptions whose meaning the type fixes, such as `IOException` ("if an I/O error occurs"), are described as the JDK documents them.
 - `@Override` methods without Javadoc inherit their documentation, as the `javadoc` tool does, so they are left alone. Local classes inside method bodies are skipped too.
 - **Lossless writing**: formatting, blank lines, line endings (LF or CRLF) and other comments are kept exactly.
 
@@ -176,6 +195,15 @@ alias javacc='java -jar /path/to/target/javacodecommenter-1.0.0.jar'
 | `-e`, `--exclude PATTERN...` | Skip matching paths in a directory target |
 
 Without `-i`, `-o`, `--output-dir` or `--dry-run`, the generated Javadoc is printed to the console.
+
+### Review
+
+`javacc review <file or directory>` goes through what generation left for a person:
+
+- **Gaps**: each `TODO(javacodecommenter)` marker. Fill it with your own words, or skip it.
+- **Repeated comments**: a `//` comment directly above a Javadoc whose summary now says the same thing. Remove it only if you say yes.
+
+Only those lines change. Each file is saved after you finish with it, and only if its code is exactly the same as before; `q` stops and keeps what you've decided so far. `--list` only lists the items, which is also what happens without a terminal (for example in CI). `-e/--exclude` works as in the other commands.
 
 ### Validation Checks
 
@@ -334,6 +362,9 @@ Options given on the command line win over the file.
 **Does JavaCodeCommenter use AI?**
 No. It uses [JavaParser](https://javaparser.org/), makes no network requests, and gives the same output for the same input.
 
+**Why does generated Javadoc say `TODO(javacodecommenter): describe`?**
+That part says what something *means*, which the code can't prove. Rather than write a plausible guess that reads like a fact, the tool marks it. Run `javacc review` to fill the gaps, `javacc validate --fail-on-todo` to keep CI red until they're filled, and `javacc coverage --strict` to count only finished Javadoc.
+
 **Does it overwrite my hand-written Javadoc?**
 No. Existing text is kept; only missing tags and a missing summary sentence are added. Tags for parameters that no longer exist are reported by `validate`, not removed.
 
@@ -349,7 +380,7 @@ Doclint reports missing tags during a build. JavaCodeCommenter also writes the m
 
 - Fields and enum constants are not documented or counted yet.
 - Type parameters (`@param <T>`) are not generated or checked.
-- Descriptions the code can't state — what a parameter *means* — are inferred from names and types, so review them.
+- What the code can't state — what a parameter or return value *means* — is left as a `TODO(javacodecommenter)` gap for a person to fill. There is no optional AI drafting as in PyCodeCommenter; the tool makes no network calls.
 - A declaration that shares its line with other code (for example `class A { void run() {} }`) is skipped and reported in the run summary.
 
 ---
@@ -362,7 +393,7 @@ Doclint reports missing tags during a build. JavaCodeCommenter also writes the m
 - [x] Preserve human-written content when regenerating
 - [ ] Field and enum-constant Javadoc
 - [ ] Type-parameter (`@param <T>`) checks
-- [ ] Interactive `review` command for filling gaps
+- [x] Gaps marked `TODO(javacodecommenter)` instead of guessed, and an interactive `review` command
 - [ ] Publish to Maven Central; Maven and Gradle plugins
 - [ ] IntelliJ and VS Code extensions
 - [ ] HTML coverage report

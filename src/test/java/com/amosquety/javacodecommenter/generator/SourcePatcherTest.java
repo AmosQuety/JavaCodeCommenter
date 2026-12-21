@@ -76,8 +76,8 @@ class SourcePatcherTest {
                      *
                      * <p>Hand-written detail.
                      *
-                     * @param left the left
-                     * @param right the right
+                     * @param left the int value
+                     * @param right the int value
                      * @return the hand-written result
                      */
                 """));

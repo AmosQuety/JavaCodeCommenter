@@ -4,24 +4,37 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Infers human-readable descriptions for {@code @param}, {@code @return} and
- * {@code @throws} tags from method signatures.
+ * Describes {@code @param}, {@code @return} and {@code @throws} tags from what a
+ * signature states, and marks what it cannot state.
  *
- * <p>Inference is rule-based and fully deterministic. Parameter descriptions are
- * resolved in priority order: an exact-name dictionary, then a suffix-pattern
- * dictionary, then the declared type, and finally a humanized last-resort
- * fallback. The goal is to never emit a meaningless placeholder such as
- * {@code "Description of parameter"}.
+ * <p>As in PyCodeCommenter, nothing is guessed. A parameter description comes from a
+ * known naming convention (an exact name such as {@code id}, or a suffix such as
+ * {@code userId}), or else restates its type for simple types such as {@code int},
+ * {@code boolean} or {@code List<Role>}. A return value, and an exception the code does
+ * not show the reason for, cannot be described from the signature. Those parts, and any
+ * parameter that matches nothing, get {@link #GUESS_MARKER} for a person to fill in with
+ * {@code javacc review}. Validation reports the marker as a placeholder until it is
+ * filled.
  */
 public class ParamDescriptionInferrer {
 
     /**
-     * Leading verbs recognised when extracting the noun part of a method name.
+     * Marks a part of a comment that only a person can describe.
      */
-    private static final Set<String> VERBS = Set.of(
-            "calculate", "get", "set", "find", "validate", "parse", "build",
-            "create", "delete", "update", "check", "is", "has", "load", "save",
-            "convert", "process");
+    public static final String GUESS_MARKER = "TODO(javacodecommenter): describe";
+
+    /**
+     * Marks an exception whose reason the code does not show.
+     */
+    public static final String THROWS_MARKER = GUESS_MARKER + " when this is thrown";
+
+    /**
+     * Numeric types whose description can only restate the type.
+     */
+    private static final Set<String> NUMERIC = Set.of(
+            "int", "long", "short", "byte", "double", "float", "char",
+            "Integer", "Long", "Short", "Byte", "Double", "Float", "Character",
+            "BigDecimal", "BigInteger", "Number");
 
     /**
      * Exact parameter-name matches mapped to their descriptions.
@@ -57,22 +70,22 @@ public class ParamDescriptionInferrer {
             Map.entry("active", "whether this is enabled"));
 
     /**
-     * Exception simple names mapped to their {@code @throws} descriptions.
+     * Exceptions whose meaning is fixed by the type itself, mapped to that meaning as
+     * the JDK documents it. Any other exception's reason has to come from the code or
+     * from a person.
      */
     private static final Map<String, String> EXCEPTIONS = Map.of(
-            "IllegalArgumentException", "if any argument is null or invalid",
-            "IllegalStateException", "if the object is in an invalid state",
-            "IOException", "if an I/O error occurs while processing the file",
-            "FileNotFoundException", "if the specified file does not exist",
-            "NullPointerException", "if a required parameter is null",
-            "UnsupportedOperationException", "if this operation is not supported");
+            "IOException", "if an I/O error occurs",
+            "UncheckedIOException", "if an I/O error occurs",
+            "FileNotFoundException", "if the file does not exist or cannot be opened",
+            "InterruptedException", "if the thread is interrupted while waiting");
 
     /**
-     * Infers a description for a single parameter from its name and type.
+     * Describes a parameter from a naming convention or, for simple types, its type.
      *
      * @param name the parameter name
      * @param type the declared parameter type
-     * @return a human-readable description, never a generic placeholder
+     * @return the description, or {@link #GUESS_MARKER} when neither says anything
      */
     public String describeParam(String name, String type) {
         String exact = EXACT_NAMES.get(name.toLowerCase());
@@ -92,52 +105,42 @@ public class ParamDescriptionInferrer {
         if (raw.equals("List")) {
             return "the list of " + listWord(type) + "s";
         }
-
-        return "the " + humanize(name);
+        if (raw.equals("Map")) {
+            return "a mapping of keys to values";
+        }
+        if (raw.equals("String") || raw.equals("CharSequence")) {
+            return "the string value";
+        }
+        if (NUMERIC.contains(raw)) {
+            return "the " + raw + " value";
+        }
+        return GUESS_MARKER;
     }
 
     /**
-     * Infers a description for the {@code @return} tag.
+     * Describes a return value. A signature never says what a value means, so this is
+     * always a marker; facts read from the body (such as the expression a boolean method
+     * returns) are written by the generator instead.
      *
      * @param methodName the method name
      * @param returnType the declared return type ({@code void} returns an empty string)
-     * @return a human-readable return description, or an empty string for {@code void}
+     * @return {@link #GUESS_MARKER}, or an empty string for {@code void}
      */
     public String describeReturn(String methodName, String returnType) {
-        String raw = simpleRaw(returnType);
-        if (raw.equals("void")) {
-            return "";
-        }
-        if (raw.equalsIgnoreCase("boolean")) {
-            return "true if " + stripBooleanPrefix(methodName) + ", false otherwise";
-        }
-        if (raw.equals("List")) {
-            return "a list of " + listWord(returnType) + "s, or an empty list if none found";
-        }
-        if (raw.equals("Optional")) {
-            String inner = genericInner(returnType);
-            String word = inner == null ? "value" : humanize(inner);
-            return "an Optional containing the " + word + ", or empty if not found";
-        }
-        if (raw.equals("String")) {
-            return "the " + nounPart(methodName);
-        }
-        return "the " + humanize(raw) + " result";
+        return simpleRaw(returnType).equals("void") ? "" : GUESS_MARKER;
     }
 
     /**
-     * Infers a description for a {@code @throws} tag.
+     * Describes when an exception is thrown, for an exception whose reason the code
+     * does not show.
      *
      * @param exceptionType the declared exception type (simple or qualified name)
-     * @param methodName    the method name, used for the generic fallback
-     * @return a human-readable throws description
+     * @param methodName    the method name
+     * @return the JDK's meaning for a few exceptions such as {@code IOException},
+     *         otherwise {@link #THROWS_MARKER}
      */
     public String describeThrows(String exceptionType, String methodName) {
-        String description = EXCEPTIONS.get(simpleRaw(exceptionType));
-        if (description != null) {
-            return description;
-        }
-        return "if an error occurs during " + humanize(methodName);
+        return EXCEPTIONS.getOrDefault(simpleRaw(exceptionType), THROWS_MARKER);
     }
 
     /**
@@ -233,46 +236,6 @@ public class ParamDescriptionInferrer {
     private String listWord(String type) {
         String inner = genericInner(type);
         return inner == null ? "item" : humanize(inner);
-    }
-
-    /**
-     * Strips a leading {@code is}/{@code has} prefix from a boolean method name
-     * and humanizes the remainder.
-     *
-     * @param methodName the boolean method name
-     * @return the humanized condition the method tests
-     */
-    private String stripBooleanPrefix(String methodName) {
-        for (String prefix : new String[]{"is", "has"}) {
-            if (methodName.length() > prefix.length()
-                    && methodName.startsWith(prefix)
-                    && Character.isUpperCase(methodName.charAt(prefix.length()))) {
-                return humanize(methodName.substring(prefix.length()));
-            }
-        }
-        return humanize(methodName);
-    }
-
-    /**
-     * Extracts and humanizes the noun part of a method name by dropping a known
-     * leading verb.
-     *
-     * @param methodName the method name
-     * @return the humanized noun part, or the whole name if no verb is present
-     */
-    private String nounPart(String methodName) {
-        String[] words = methodName.split("(?=[A-Z])");
-        if (words.length > 1 && VERBS.contains(words[0].toLowerCase())) {
-            StringBuilder result = new StringBuilder();
-            for (int i = 1; i < words.length; i++) {
-                if (result.length() > 0) {
-                    result.append(' ');
-                }
-                result.append(words[i].toLowerCase());
-            }
-            return result.toString();
-        }
-        return humanize(methodName);
     }
 
     /**

@@ -8,6 +8,7 @@ import com.amosquety.javacodecommenter.coverage.CoverageAnalyzer;
 import com.amosquety.javacodecommenter.generator.SourcePatcher.PatchResult;
 import com.amosquety.javacodecommenter.model.CoverageReport;
 import com.amosquety.javacodecommenter.model.ValidationReport;
+import com.amosquety.javacodecommenter.review.ReviewSession;
 import com.amosquety.javacodecommenter.validator.JavadocValidator;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -15,7 +16,9 @@ import picocli.CommandLine.IVersionProvider;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -40,6 +43,7 @@ import java.util.concurrent.Callable;
         description = "Javadoc generator, validator, and coverage reporter for Java projects.",
         subcommands = {
                 Main.GenerateCommand.class,
+                Main.ReviewCommand.class,
                 Main.ValidateCommand.class,
                 Main.CoverageCommand.class
         }
@@ -213,6 +217,7 @@ public class Main implements Callable<Integer> {
             int facts = 0;
             int summaries = 0;
             int skipped = 0;
+            int gaps = 0;
             int filesChanged = 0;
             for (Path file : files) {
                 commenter.fromFile(file);
@@ -222,6 +227,7 @@ public class Main implements Callable<Integer> {
                 facts += result.factsFromCode();
                 summaries += result.summariesFromComments();
                 skipped += result.skipped().size();
+                gaps += result.gaps();
                 filesChanged += result.changed() ? 1 : 0;
 
                 if (dryRun) {
@@ -239,7 +245,7 @@ public class Main implements Callable<Integer> {
                 }
             }
 
-            printSummary(files.size(), filesChanged, written, completed, facts, summaries, skipped);
+            printSummary(files.size(), filesChanged, written, completed, facts, summaries, skipped, gaps);
             return 0;
         }
 
@@ -268,9 +274,10 @@ public class Main implements Callable<Integer> {
          * @param facts        tags taken from the code
          * @param summaries    summaries taken from comments
          * @param skipped      declarations left alone
+         * @param gaps         parts left as {@code TODO} markers
          */
         private void printSummary(int fileCount, int filesChanged, int written, int completed, int facts,
-                                  int summaries, int skipped) {
+                                  int summaries, int skipped, int gaps) {
             System.out.printf("%nSummary: %d Javadoc comment%s written, %d completed, in %d of %d file%s.%n",
                     written, written == 1 ? "" : "s", completed, filesChanged, fileCount, fileCount == 1 ? "" : "s");
             if (facts > 0) {
@@ -279,6 +286,10 @@ public class Main implements Callable<Integer> {
             if (summaries > 0) {
                 System.out.printf("  %d summar%s taken from the comment above (comment left in place)%n",
                         summaries, summaries == 1 ? "y" : "ies");
+            }
+            if (gaps > 0) {
+                System.out.printf("  %d gap%s left as \"TODO(javacodecommenter)\" for you to fill%n",
+                        gaps, gaps == 1 ? "" : "s");
             }
             if (skipped > 0) {
                 System.out.printf("  %d declaration%s skipped because %s its line with other code%n",
@@ -289,7 +300,54 @@ public class Main implements Callable<Integer> {
             } else if (!inPlace && output == null && outputDir == null && written + completed > 0) {
                 System.out.println("Nothing was written. Use --in-place to update the files, or --dry-run to see a diff.");
             }
-            System.out.println("Next: run `javacc validate " + path + "` to check the result.");
+            if (gaps > 0) {
+                System.out.println("Next: fill the gaps with `javacc review " + path + "`, then run `javacc validate "
+                        + path + "`.");
+            } else {
+                System.out.println("Next: run `javacc validate " + path + "` to check the result.");
+            }
+        }
+    }
+
+    /**
+     * Goes through the gaps generation left and the comments a Javadoc now repeats.
+     */
+    @Command(name = "review", mixinStandardHelpOptions = true,
+            description = "Go through TODO(javacodecommenter) gaps and comments a Javadoc now repeats, and fill, "
+                    + "remove or skip each one.")
+    static class ReviewCommand implements Callable<Integer> {
+
+        @CommandLine.Spec
+        private CommandLine.Model.CommandSpec spec;
+
+        @Parameters(index = "0", description = "Java source file or directory to review.")
+        private Path path;
+
+        @Option(names = "--list",
+                description = "Only list what needs review; change nothing. This is also what happens without a "
+                        + "terminal (CI).")
+        private boolean list;
+
+        @Option(names = {"-e", "--exclude"}, arity = "0..*", paramLabel = "PATTERN",
+                description = "Paths to skip in a directory target (default: exclude from .javacodecommenter.yaml).")
+        private List<String> exclude;
+
+        /**
+         * Runs the review session.
+         *
+         * @return process exit code
+         * @throws Exception if files cannot be read or written
+         */
+        @Override
+        public Integer call() throws Exception {
+            JccConfig config = config(spec.commandLine());
+            List<Path> files = new JavaCodeCommenter().resolveJavaFiles(path, exclude != null ? exclude : config.exclude());
+            ReviewSession session = new ReviewSession(
+                    new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)),
+                    System.out,
+                    System.console() != null);
+            session.run(files, list);
+            return 0;
         }
     }
 

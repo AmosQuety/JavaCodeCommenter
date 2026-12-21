@@ -316,8 +316,9 @@ public class JavaSourceParser {
             return Optional.empty();
         }
 
-        text = text.strip();
-        if (text.length() < 3 || NOT_A_SUMMARY.matcher(text).matches() || text.contains("*/")) {
+        text = text.replaceFirst("^[/*\\s]+", "").strip();
+        if (text.length() < 3 || NOT_A_SUMMARY.matcher(text).matches() || text.contains("*/")
+                || text.chars().noneMatch(Character::isLetter)) {
             return Optional.empty();
         }
         text = Character.toUpperCase(text.charAt(0)) + text.substring(1);

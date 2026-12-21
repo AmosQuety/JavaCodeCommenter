@@ -48,7 +48,20 @@ Brings JavaCodeCommenter level with PyCodeCommenter's deterministic features.
   own source (validation and 100% strict coverage), and a release workflow that
   attaches the JAR to a GitHub release when a `v*` tag is pushed.
 
+- **`javacc review`** goes through each `TODO(javacodecommenter)` gap (fill or
+  skip) and each comment a new summary now repeats (remove only on yes), saving a
+  file only if its code is unchanged. `--list` lists the items and changes nothing,
+  which is also what happens without a terminal.
+
 ### Changed
+- **Gaps are marked, not guessed**, as in PyCodeCommenter. What the code can't state
+  is written as `TODO(javacodecommenter): describe`: every return value that isn't
+  read from the code, every exception whose reason the code doesn't show (apart from
+  `IOException`, `UncheckedIOException`, `FileNotFoundException` and
+  `InterruptedException`, whose meaning the type fixes), and every parameter that no
+  naming convention or simple type describes. Simple types are restated (`int` → "the
+  int value", `String` → "the string value"). The run summary counts the gaps and
+  points to `javacc review`.
 - **`--in-place` keeps your formatting.** Writing used to reprint the whole file
   through the parser's pretty-printer; now only comment lines are inserted, and the
   patched file is parsed again and compared with the original (comments ignored)
@@ -74,6 +87,10 @@ Brings JavaCodeCommenter level with PyCodeCommenter's deterministic features.
   overdue."
 
 ### Upgrade notes
+- Newly generated Javadoc holds `TODO(javacodecommenter)` markers where version
+  1.0.0 wrote guesses such as "the double result" or "if any argument is null or
+  invalid". `validate` reports them as placeholder warnings; add `--fail-on-todo` to
+  fail CI until they are filled.
 - `validate` now also reports undocumented classes and missing summary sentences as
   errors, so a project that passed before may fail until those are documented.
   `javacc generate <path> --dry-run` shows what it would add.

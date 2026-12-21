@@ -225,6 +225,24 @@ class MainTest {
     }
 
     /**
+     * Generation reports its gaps, and {@code review --list} lists them without
+     * changing the file.
+     */
+    @Test
+    void generateReportsGapsAndReviewListsThem() throws Exception {
+        Path file = write("Shipping.java", "class Shipping {\n    void ship(Order order) {}\n}\n");
+
+        assertEquals(0, Main.run("generate", file.toString(), "-i"));
+        assertTrue(stdout().contains("1 gap left as \"TODO(javacodecommenter)\" for you to fill"));
+        assertTrue(stdout().contains("Next: fill the gaps with `javacc review"));
+        String generated = Files.readString(file);
+
+        assertEquals(0, Main.run("review", file.toString(), "--list"));
+        assertTrue(stdout().contains("gap  in ship: @param order TODO(javacodecommenter): describe"), stdout());
+        assertEquals(generated, Files.readString(file));
+    }
+
+    /**
      * {@code --version} prints the tool name.
      */
     @Test

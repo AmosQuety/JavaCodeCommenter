@@ -90,9 +90,10 @@ public class SourcePatcher {
      * @param skipped               declarations left alone because they share a line with other code
      * @param factsFromCode         tags whose text came straight from the code
      * @param summariesFromComments summaries taken from a comment above the declaration
+     * @param gaps                  parts left as {@code TODO(javacodecommenter)} for a person to fill
      */
     public record PatchResult(String original, String patched, List<Edit> edits, List<Documentable> skipped,
-                              int factsFromCode, int summariesFromComments) {
+                              int factsFromCode, int summariesFromComments, int gaps) {
 
         /**
          * Creates a patch result.
@@ -103,6 +104,7 @@ public class SourcePatcher {
          * @param skipped               declarations that could not be patched
          * @param factsFromCode         tags taken from the code
          * @param summariesFromComments summaries taken from comments
+         * @param gaps                  parts left for a person to fill
          */
         public PatchResult {
             edits = List.copyOf(edits);
@@ -199,7 +201,11 @@ public class SourcePatcher {
         edits.sort(Comparator.comparingInt(Edit::startLine));
         String patched = lines.apply(edits);
         verifySameCode(source, patched);
-        return new PatchResult(source, patched, edits, skipped, facts, summaries);
+        int gaps = (int) edits.stream()
+                .flatMap(edit -> edit.newLines().stream())
+                .filter(line -> line.contains(ParamDescriptionInferrer.GUESS_MARKER))
+                .count();
+        return new PatchResult(source, patched, edits, skipped, facts, summaries, gaps);
     }
 
     /**
@@ -424,7 +430,7 @@ public class SourcePatcher {
      * @param patched  the patched source
      * @throws IllegalStateException if the code differs or the patched source does not parse
      */
-    static void verifySameCode(String original, String patched) {
+    public static void verifySameCode(String original, String patched) {
         if (original.equals(patched)) {
             return;
         }

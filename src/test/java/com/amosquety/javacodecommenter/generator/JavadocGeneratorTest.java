@@ -16,7 +16,8 @@ class JavadocGeneratorTest {
 
     /**
      * Verifies a verb-noun method produces a smart summary that references its
-     * parameters and inferred return and throws descriptions.
+     * parameters, describes simple types, and marks the return value and the
+     * exception for a person to describe.
      */
     @Test
     void generateIncludesSignatureTags() {
@@ -32,10 +33,10 @@ class JavadocGeneratorTest {
         String javadoc = new JavadocGenerator().generate(method);
 
         assertTrue(javadoc.contains("Calculates the discount for the given price and rate."));
-        assertTrue(javadoc.contains("@param price the price"));
-        assertTrue(javadoc.contains("@param rate the rate"));
-        assertTrue(javadoc.contains("@return the double result"));
-        assertTrue(javadoc.contains("@throws IllegalArgumentException if any argument is null or invalid"));
+        assertTrue(javadoc.contains("@param price the double value"));
+        assertTrue(javadoc.contains("@param rate the double value"));
+        assertTrue(javadoc.contains("@return " + ParamDescriptionInferrer.GUESS_MARKER));
+        assertTrue(javadoc.contains("@throws IllegalArgumentException " + ParamDescriptionInferrer.THROWS_MARKER));
     }
 
     /**
@@ -78,7 +79,7 @@ class JavadocGeneratorTest {
 
         assertTrue(javadoc.contains("Returns the user with the specified ID."));
         assertTrue(javadoc.contains("@param id the unique identifier"));
-        assertTrue(javadoc.contains("@return the user result"));
+        assertTrue(javadoc.contains("@return " + ParamDescriptionInferrer.GUESS_MARKER));
     }
 
     /**
@@ -100,7 +101,7 @@ class JavadocGeneratorTest {
 
         assertTrue(javadoc.contains("Checks whether the email is valid."));
         assertTrue(javadoc.contains("@param email the email address"));
-        assertTrue(javadoc.contains("@return true if email valid, false otherwise"));
+        assertTrue(javadoc.contains("@return " + ParamDescriptionInferrer.GUESS_MARKER));
     }
 
     /**
@@ -128,8 +129,8 @@ class JavadocGeneratorTest {
     }
 
     /**
-     * Verifies generic collection types drive both parameter and return
-     * descriptions, including pluralization of the element type.
+     * Verifies a generic collection type drives the parameter description, with the
+     * element type pluralized, while the return value is marked.
      */
     @Test
     void generateInfersCollectionAndOptionalDescriptions() {
@@ -145,12 +146,11 @@ class JavadocGeneratorTest {
         String javadoc = new JavadocGenerator().generate(method);
 
         assertTrue(javadoc.contains("@param roles the list of roles"));
-        assertTrue(javadoc.contains("@return a list of users, or an empty list if none found"));
+        assertTrue(javadoc.contains("@return " + ParamDescriptionInferrer.GUESS_MARKER));
     }
 
     /**
-     * Verifies an {@code Optional} return type is described as an Optional that
-     * may be empty.
+     * Verifies an {@code Optional} return is marked rather than guessed.
      */
     @Test
     void generateInfersOptionalReturn() {
@@ -165,12 +165,12 @@ class JavadocGeneratorTest {
 
         String javadoc = new JavadocGenerator().generate(method);
 
-        assertTrue(javadoc.contains("@return an Optional containing the user, or empty if not found"));
+        assertTrue(javadoc.contains("@return " + ParamDescriptionInferrer.GUESS_MARKER));
     }
 
     /**
-     * Verifies boolean parameters and a {@code String} return are described from
-     * the noun part of the method name.
+     * Verifies a boolean parameter is described from its name and a {@code String}
+     * return is marked.
      */
     @Test
     void generateInfersBooleanParamAndStringReturn() {
@@ -186,12 +186,12 @@ class JavadocGeneratorTest {
         String javadoc = new JavadocGenerator().generate(method);
 
         assertTrue(javadoc.contains("@param verbose whether verbose"));
-        assertTrue(javadoc.contains("@return the display name"));
+        assertTrue(javadoc.contains("@return " + ParamDescriptionInferrer.GUESS_MARKER));
     }
 
     /**
-     * Verifies each known exception type yields a tailored {@code @throws}
-     * description and unknown types fall back to a method-based phrasing.
+     * Verifies exceptions whose meaning the type fixes get that meaning, and others are
+     * marked for a person to describe.
      */
     @Test
     void generateInfersThrowsDescriptions() {
@@ -206,8 +206,29 @@ class JavadocGeneratorTest {
 
         String javadoc = new JavadocGenerator().generate(method);
 
-        assertTrue(javadoc.contains("@throws IOException if an I/O error occurs while processing the file"));
-        assertTrue(javadoc.contains("@throws FileNotFoundException if the specified file does not exist"));
-        assertTrue(javadoc.contains("@throws TimeoutException if an error occurs during load config"));
+        assertTrue(javadoc.contains("@throws IOException if an I/O error occurs"));
+        assertTrue(javadoc.contains("@throws FileNotFoundException if the file does not exist or cannot be opened"));
+        assertTrue(javadoc.contains("@throws TimeoutException " + ParamDescriptionInferrer.THROWS_MARKER));
+    }
+
+    /**
+     * Verifies a parameter that no naming convention or simple type describes is marked
+     * for a person to fill, rather than guessed.
+     */
+    @Test
+    void generateMarksParamsItCannotDescribe() {
+        MethodInfo method = new MethodInfo(
+                "ship",
+                List.of("order", "carrier"),
+                List.of("Order", "Carrier"),
+                "void",
+                List.of(),
+                70
+        );
+
+        String javadoc = new JavadocGenerator().generate(method);
+
+        assertTrue(javadoc.contains("@param order " + ParamDescriptionInferrer.GUESS_MARKER));
+        assertTrue(javadoc.contains("@param carrier " + ParamDescriptionInferrer.GUESS_MARKER));
     }
 }
