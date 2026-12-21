@@ -1,14 +1,23 @@
 package com.amosquety.javacodecommenter.generator;
 
+import com.amosquety.javacodecommenter.model.Documentable;
 import com.amosquety.javacodecommenter.model.MethodInfo;
+import com.amosquety.javacodecommenter.model.ThrowFact;
+import com.amosquety.javacodecommenter.model.TypeInfo;
+import com.amosquety.javacodecommenter.validator.JavadocValidator;
+import com.github.javaparser.StaticJavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.comments.JavadocComment;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -64,50 +73,224 @@ public class JavadocGenerator {
     private final ParamDescriptionInferrer inferrer = new ParamDescriptionInferrer();
 
     /**
-     * Generates a Javadoc string for a given method.
+     * Generates a Javadoc string for a given method or constructor.
+     *
+     * <p>Facts the code states are used first: a plain comment directly above the
+     * declaration becomes the summary, a guarded {@code throw} becomes
+     * {@code @throws X if {@code condition}}, and a boolean method that returns one
+     * expression documents that expression. Everything else is inferred from names
+     * and types.
      *
      * @param method the method to document
      * @return formatted Javadoc string
      */
     public String generate(MethodInfo method) {
-        StringBuilder sb = new StringBuilder();
+        return wrap(bodyLines(method));
+    }
 
-        sb.append("/**\n");
-        sb.append(" * ").append(buildSummary(method)).append("\n");
-        sb.append(" *\n");
+    /**
+     * Generates a Javadoc string for a type; records get a {@code @param} tag for each
+     * component.
+     *
+     * @param type the type to document
+     * @return formatted Javadoc string
+     */
+    public String generate(TypeInfo type) {
+        return wrap(bodyLines(type));
+    }
 
+    /**
+     * Generates a Javadoc string for any documentable declaration.
+     *
+     * @param element the declaration to document
+     * @return formatted Javadoc string
+     * @throws IllegalArgumentException if the declaration is neither a method nor a type
+     */
+    public String generate(Documentable element) {
+        if (element instanceof MethodInfo method) {
+            return generate(method);
+        }
+        if (element instanceof TypeInfo type) {
+            return generate(type);
+        }
+        throw new IllegalArgumentException("Unsupported declaration: " + element.getClass().getName());
+    }
+
+    /**
+     * Builds the lines inside a generated comment: the summary, a blank line, then tags.
+     *
+     * @param element the declaration to document
+     * @return the comment's inner lines, without leading asterisks
+     */
+    public List<String> bodyLines(Documentable element) {
+        List<String> lines = new ArrayList<>();
+        lines.add(summaryFor(element));
+        List<String> tags = tagLines(element);
+        if (!tags.isEmpty()) {
+            lines.add("");
+            lines.addAll(tags);
+        }
+        return lines;
+    }
+
+    /**
+     * Lists the tags a declaration's Javadoc is missing, in the order they belong:
+     * {@code @param}, {@code @return}, then {@code @throws}.
+     *
+     * @param element the declaration
+     * @return the missing tag lines, empty when nothing is missing or the comment
+     *         inherits its documentation with {@code {@inheritDoc}}
+     */
+    public List<String> missingTagLines(Documentable element) {
+        String javadoc = element.getExistingJavadoc().orElse("");
+        if (javadoc.contains("{@inheritDoc}")) {
+            return List.of();
+        }
+        List<String> missing = new ArrayList<>();
+        for (String line : tagLines(element)) {
+            String[] parts = line.split("\\s+", 3);
+            String tag = parts[0];
+            boolean present = switch (tag) {
+                case "@param" -> JavadocValidator.hasTag(javadoc, "@param", parts[1]);
+                case "@return" -> javadoc.contains("@return");
+                case "@throws" -> JavadocValidator.documentsException(javadoc, parts[1]);
+                default -> true;
+            };
+            if (!present) {
+                missing.add(line);
+            }
+        }
+        return missing;
+    }
+
+    /**
+     * Checks whether existing Javadoc lacks a summary sentence and so needs one written.
+     *
+     * @param element the declaration
+     * @return {@code true} if the Javadoc has tags or nothing but no description, and does
+     *         not inherit its documentation
+     */
+    public boolean needsSummary(Documentable element) {
+        String javadoc = element.getExistingJavadoc().orElse("");
+        if (!element.hasExistingJavadoc() || javadoc.contains("{@inheritDoc}")) {
+            return false;
+        }
+        return StaticJavaParser.parseJavadoc(javadoc).getDescription().toText().isBlank();
+    }
+
+    /**
+     * Builds every tag line for a declaration.
+     *
+     * @param element the declaration
+     * @return the tag lines, without leading asterisks
+     */
+    private List<String> tagLines(Documentable element) {
+        List<String> tags = new ArrayList<>();
+        if (element instanceof TypeInfo type) {
+            for (int i = 0; i < type.getComponentNames().size(); i++) {
+                String name = type.getComponentNames().get(i);
+                tags.add("@param " + name + " " + inferrer.describeParam(name, type.getComponentTypes().get(i)));
+            }
+            return tags;
+        }
+
+        MethodInfo method = (MethodInfo) element;
         List<String> names = method.getParamNames();
         List<String> types = method.getParamTypes();
         for (int i = 0; i < names.size(); i++) {
-            sb.append(" * @param ").append(names.get(i))
-                    .append(" ").append(inferrer.describeParam(names.get(i), types.get(i)))
-                    .append("\n");
+            tags.add("@param " + names.get(i) + " " + inferrer.describeParam(names.get(i), types.get(i)));
         }
 
-        if (!method.getReturnType().equals("void")) {
-            sb.append(" * @return ")
-                    .append(inferrer.describeReturn(method.getName(), method.getReturnType()))
-                    .append("\n");
+        if (method.getKind() == MethodInfo.Kind.METHOD && !method.getReturnType().equals("void")) {
+            String description = method.getBooleanReturnExpression()
+                    .map(expr -> "{@code true} if {@code " + expr + "}, otherwise {@code false}")
+                    .orElseGet(() -> inferrer.describeReturn(method.getName(), method.getReturnType()));
+            tags.add("@return " + description);
         }
 
+        Map<String, ThrowFact> facts = new LinkedHashMap<>();
+        for (ThrowFact fact : method.getBodyThrows()) {
+            facts.put(fact.exceptionType(), fact);
+        }
+        Set<String> written = new HashSet<>();
         for (String ex : method.getThrownExceptions()) {
-            sb.append(" * @throws ").append(ex).append(" ")
-                    .append(inferrer.describeThrows(ex, method.getName()))
-                    .append("\n");
+            String simple = JavadocValidator.simpleName(ex);
+            written.add(simple);
+            tags.add("@throws " + ex + " " + throwsDescription(ex, facts.get(simple), method));
         }
+        for (ThrowFact fact : facts.values()) {
+            if (written.add(fact.exceptionType())) {
+                tags.add("@throws " + fact.exceptionType() + " " + throwsDescription(fact.exceptionType(), fact, method));
+            }
+        }
+        return tags;
+    }
 
+    /**
+     * Describes when an exception is thrown: the guarding condition when the code states
+     * one, otherwise an inferred description.
+     *
+     * @param exception the exception type
+     * @param fact      the matching throw read from the body, or {@code null}
+     * @param method    the method
+     * @return the description
+     */
+    private String throwsDescription(String exception, ThrowFact fact, MethodInfo method) {
+        if (fact != null && fact.getCondition().isPresent()) {
+            return "if " + fact.getCondition().get();
+        }
+        return inferrer.describeThrows(exception, method.getName());
+    }
+
+    /**
+     * Chooses the summary sentence for a declaration.
+     *
+     * @param element the declaration
+     * @return the summary sentence
+     */
+    public String summaryFor(Documentable element) {
+        Optional<String> fromComment = element.getCommentSummary();
+        if (fromComment.isPresent()) {
+            return fromComment.get();
+        }
+        if (element instanceof TypeInfo type) {
+            return capitalize(ParamDescriptionInferrer.humanize(type.getName())) + ".";
+        }
+        MethodInfo method = (MethodInfo) element;
+        if (method.getKind() == MethodInfo.Kind.CONSTRUCTOR) {
+            return "Creates a new {@code " + method.getName() + "}.";
+        }
+        return buildSummary(method);
+    }
+
+    /**
+     * Wraps inner lines into a complete comment.
+     *
+     * @param lines the inner lines
+     * @return the comment, starting with the opening delimiter and ending with the closing one
+     */
+    private String wrap(List<String> lines) {
+        StringBuilder sb = new StringBuilder("/**\n");
+        for (String line : lines) {
+            sb.append(line.isEmpty() ? " *" : " * " + line).append("\n");
+        }
         sb.append(" */");
-
         return sb.toString();
     }
 
     /**
      * Inserts generated Javadoc comments into undocumented methods in a compilation unit.
      *
+     * <p>The result is the parser's pretty-printed form of the whole file, so the
+     * original formatting is not kept. Use {@link SourcePatcher}, which edits only the
+     * comment lines and leaves every other character as it was.
+     *
      * @param compilationUnit parsed compilation unit
      * @param methods parsed method metadata
      * @return updated source code
+     * @deprecated use {@link SourcePatcher#patch} instead
      */
+    @Deprecated(since = "1.1.0")
     public String insertMissingJavadocs(CompilationUnit compilationUnit, List<MethodInfo> methods) {
         Map<String, MethodInfo> methodsByKey = new HashMap<>();
         for (MethodInfo method : methods) {
@@ -172,7 +355,7 @@ public class JavadocGenerator {
         }
 
         if (verb.equals("is") || verb.equals("has")) {
-            return phrase + " " + condition(rest) + ".";
+            return phrase + " " + condition(verb, rest) + ".";
         }
 
         String byClause = byCriteriaClause(phrase, rest);
@@ -196,10 +379,14 @@ public class JavadocGenerator {
      * Phrases an {@code is}/{@code has} condition, preferring "the subject is
      * adjective" when the name ends in a recognised state word.
      *
+     * <p>Other names read as "this is ..." or "this has ...", so {@code isOverdue}
+     * becomes "Checks whether this is overdue."
+     *
+     * @param verb the leading verb, {@code is} or {@code has}
      * @param rest the method-name words following the verb
      * @return the condition clause, without the leading "Checks whether"
      */
-    private String condition(String[] rest) {
+    private String condition(String verb, String[] rest) {
         if (rest.length == 0) {
             return "this is set";
         }
@@ -210,7 +397,7 @@ public class JavadocGenerator {
             }
             return "the " + humanizeRange(rest, 0, rest.length - 1) + " is " + last;
         }
-        return "the " + humanizeRange(rest, 0, rest.length);
+        return "this " + verb + " " + humanizeRange(rest, 0, rest.length);
     }
 
     /**

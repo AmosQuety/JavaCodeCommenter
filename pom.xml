@@ -43,6 +43,13 @@
     </dependencies>
 
     <build>
+        <resources>
+            <!-- Filtered so the CLI can report the project version with no hard-coded copy -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
         <plugins>
             <!-- Runs the JUnit 5 (Jupiter) test suite -->
             <plugin>

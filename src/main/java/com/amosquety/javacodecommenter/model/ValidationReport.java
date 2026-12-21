@@ -6,11 +6,17 @@ import java.util.Objects;
 
 /**
  * Aggregates all validation issues found in a source file.
+ *
+ * @param filePath     path to the validated source file
+ * @param issues       all issues found in the file
+ * @param totalMethods number of methods and constructors examined
+ * @param totalTypes   number of classes, interfaces, enums, records and annotation types examined
  */
 public record ValidationReport(
         String filePath,
         List<ValidationIssue> issues,
-        int totalMethods
+        int totalMethods,
+        int totalTypes
 ) {
 
     /**
@@ -18,11 +24,24 @@ public record ValidationReport(
      *
      * @param filePath     path to the validated source file
      * @param issues       all issues found in the file
-     * @param totalMethods total number of methods examined
+     * @param totalMethods number of methods and constructors examined
+     * @param totalTypes   number of types examined
      */
     public ValidationReport {
         Objects.requireNonNull(filePath, "filePath");
         Objects.requireNonNull(issues, "issues");
+        issues = List.copyOf(issues);
+    }
+
+    /**
+     * Creates a validation report that examined methods only.
+     *
+     * @param filePath     path to the validated source file
+     * @param issues       all issues found in the file
+     * @param totalMethods number of methods examined
+     */
+    public ValidationReport(String filePath, List<ValidationIssue> issues, int totalMethods) {
+        this(filePath, issues, totalMethods, 0);
     }
 
     /**
@@ -37,10 +56,40 @@ public record ValidationReport(
      *
      * @return the number of error-level issues
      */
-    public long getErrorCount() {
-        return issues.stream()
-                .filter(i -> i.severity() == ValidationIssue.Severity.ERROR)
-                .count();
+    public long getErrorCount() { return count(ValidationIssue.Severity.ERROR); }
+
+    /**
+     * Counts the issues with {@link ValidationIssue.Severity#WARNING} severity.
+     *
+     * @return the number of warning-level issues
+     */
+    public long getWarningCount() { return count(ValidationIssue.Severity.WARNING); }
+
+    /**
+     * Counts the issues with {@link ValidationIssue.Severity#INFO} severity.
+     *
+     * @return the number of info-level issues
+     */
+    public long getInfoCount() { return count(ValidationIssue.Severity.INFO); }
+
+    /**
+     * Counts the issues raised by one check category.
+     *
+     * @param check the check category, such as {@code placeholder}
+     * @return the number of issues in that category
+     */
+    public long countByCheck(String check) {
+        return issues.stream().filter(i -> i.check().equals(check)).count();
+    }
+
+    /**
+     * Counts the issues with a given severity.
+     *
+     * @param severity the severity to count
+     * @return the number of issues with that severity
+     */
+    private long count(ValidationIssue.Severity severity) {
+        return issues.stream().filter(i -> i.severity() == severity).count();
     }
 
     /**
@@ -53,6 +102,7 @@ public record ValidationReport(
         } else {
             issues.forEach(System.out::println);
         }
-        System.out.printf("%nTotal methods: %d | Errors: %d%n", totalMethods, getErrorCount());
+        System.out.printf("%nTotal methods: %d | Types: %d | Errors: %d | Warnings: %d | Info: %d%n",
+                totalMethods, totalTypes, getErrorCount(), getWarningCount(), getInfoCount());
     }
 }
