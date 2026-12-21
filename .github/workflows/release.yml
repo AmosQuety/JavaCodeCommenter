@@ -1,0 +1,38 @@
+name: Release
+
+# Runs only when a version tag such as v1.1.0 is pushed. It builds the JAR, checks
+# that the tag matches the version in pom.xml, and attaches the JAR to a GitHub release.
+on:
+  push:
+    tags: [ 'v*' ]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B clean package
+
+      - name: Check the tag matches the project version
+        run: |
+          version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match pom.xml version ${version}" >&2
+            exit 1
+          fi
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" target/javacodecommenter-*[0-9].jar --title "${GITHUB_REF_NAME}" --generate-notes

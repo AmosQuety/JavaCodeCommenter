@@ -27,18 +27,29 @@ a published Python package by the same author (Nabasa Amos / AmosQuety).
 ## Package Structure
 com.amosquety.javacodecommenter
 ├── model/
-│   ├── MethodInfo.java          — parsed method data (name, params, return, throws)
-│   ├── ValidationIssue.java     — single validation problem (severity + message)
+│   ├── Documentable.java        — common view of anything that can carry Javadoc
+│   ├── MethodInfo.java          — parsed method/constructor data (params, return, throws, body facts)
+│   ├── TypeInfo.java            — parsed class/interface/enum/record/annotation data
+│   ├── ThrowFact.java           — an exception thrown in a body, with its guarding condition
+│   ├── SourceSpan.java          — a position in the source
+│   ├── ValidationIssue.java     — single validation problem (severity, check, message)
 │   ├── ValidationReport.java    — all issues for a file
-│   └── CoverageReport.java      — documented vs total method counts
+│   └── CoverageReport.java      — documented vs total method and type counts
 ├── parser/
 │   └── JavaSourceParser.java    — JavaParser AST-based source reader
 ├── generator/
-│   └── JavadocGenerator.java    — builds Javadoc strings from MethodInfo
+│   ├── JavadocGenerator.java    — builds Javadoc text and missing tags
+│   ├── ParamDescriptionInferrer.java — name/type based descriptions
+│   └── SourcePatcher.java       — writes comments into source losslessly, with a code-unchanged check
 ├── validator/
-│   └── JavadocValidator.java    — checks existing Javadoc vs real signatures
+│   ├── JavadocValidator.java    — checks existing Javadoc vs real signatures
+│   └── Placeholders.java        — TODO/FIXME-style placeholder detection
 ├── coverage/
 │   └── CoverageAnalyzer.java    — calculates coverage percentage
+├── config/
+│   ├── ConfigLoader.java        — finds and reads .javacodecommenter.yaml (no YAML dependency)
+│   ├── JccConfig.java           — the settings that change behaviour
+│   └── ConfigException.java     — unreadable configuration
 ├── cli/
 │   └── Main.java                — CLI entry point (generate/validate/coverage)
 └── JavaCodeCommenter.java       — orchestrator class (public API)
