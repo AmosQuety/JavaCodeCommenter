@@ -50,12 +50,17 @@ com.amosquety.javacodecommenter
 │   ├── ConfigLoader.java        — finds and reads .javacodecommenter.yaml (no YAML dependency)
 │   ├── JccConfig.java           — the settings that change behaviour
 │   └── ConfigException.java     — unreadable configuration
+├── review/
+│   ├── Reviewer.java            — finds TODO gaps and repeated comments, applies decisions safely
+│   ├── ReviewItem.java          — one thing to review
+│   └── ReviewSession.java       — the interactive javacc review session
 ├── cli/
-│   └── Main.java                — CLI entry point (generate/validate/coverage)
+│   └── Main.java                — CLI entry point (generate/review/validate/coverage)
 └── JavaCodeCommenter.java       — orchestrator class (public API)
 
 ## CLI Commands
 javacc generate <file|dir>    — generate missing Javadoc
+javacc review <file|dir>      — fill TODO(javacodecommenter) gaps, remove repeated comments
 javacc validate <file|dir>    — validate existing Javadoc against signatures
 javacc coverage <file|dir>    — show documentation coverage percentage
 
