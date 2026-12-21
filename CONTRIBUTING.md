@@ -30,8 +30,8 @@ mvn clean package
 
 ```bash
 mvn clean package                                           # compile, run the tests, build the JAR
-java -jar target/javacodecommenter-*.jar validate src/main/java
-java -jar target/javacodecommenter-*.jar coverage src/main/java --strict --fail-below 100
+java -jar target/javacodecommenter-*-all.jar validate src/main/java
+java -jar target/javacodecommenter-*-all.jar coverage src/main/java --strict --fail-below 100
 ```
 
 The tool documents itself: every public class and method needs Javadoc, and CI runs

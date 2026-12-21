@@ -53,7 +53,14 @@ Brings JavaCodeCommenter level with PyCodeCommenter's deterministic features.
   file only if its code is unchanged. `--list` lists the items and changes nothing,
   which is also what happens without a terminal.
 
+- **Maven Central release setup**: POM metadata (licence, developer, SCM), sources
+  and Javadoc JARs on every build, GPG signing and Central Portal upload in a
+  `release` profile, and a release workflow that runs on `v*` tags.
+
 ### Changed
+- **The runnable CLI JAR is now `javacodecommenter-<version>-all.jar`.** The plain
+  `javacodecommenter-<version>.jar` is the library JAR, so a project that depends on
+  JavaCodeCommenter doesn't get JavaParser and picocli bundled inside it.
 - **Gaps are marked, not guessed**, as in PyCodeCommenter. What the code can't state
   is written as `TODO(javacodecommenter): describe`: every return value that isn't
   read from the code, every exception whose reason the code doesn't show (apart from

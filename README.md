@@ -142,13 +142,15 @@ Build a runnable JAR from source (requires JDK 17+ and Maven):
 git clone https://github.com/AmosQuety/JavaCodeCommenter.git
 cd JavaCodeCommenter
 mvn clean package
-java -jar target/javacodecommenter-1.0.0.jar --help
+java -jar target/javacodecommenter-1.0.0-all.jar --help
 ```
+
+The build makes two JARs: `javacodecommenter-1.0.0-all.jar` is the runnable command-line tool with everything bundled, and `javacodecommenter-1.0.0.jar` is the plain library JAR for use as a dependency.
 
 For convenience, alias the invocation as `javacc`:
 
 ```bash
-alias javacc='java -jar /path/to/target/javacodecommenter-1.0.0.jar'
+alias javacc='java -jar /path/to/target/javacodecommenter-1.0.0-all.jar'
 ```
 
 ---
@@ -314,8 +316,8 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/AmosQuety/JavaCodeCommenter.git /tmp/jcc
           mvn -B -q -f /tmp/jcc/pom.xml package -DskipTests
-      - run: java -jar /tmp/jcc/target/javacodecommenter-*[0-9].jar validate src/main/java
-      - run: java -jar /tmp/jcc/target/javacodecommenter-*[0-9].jar coverage src/main/java --fail-below 80
+      - run: java -jar /tmp/jcc/target/javacodecommenter-*-all.jar validate src/main/java
+      - run: java -jar /tmp/jcc/target/javacodecommenter-*-all.jar coverage src/main/java --fail-below 80
 ```
 
 ### Pre-commit Hook
@@ -327,7 +329,7 @@ repos:
     hooks:
       - id: validate-javadoc
         name: Validate Javadoc
-        entry: java -jar /path/to/javacodecommenter-1.0.0.jar validate
+        entry: java -jar /path/to/javacodecommenter-1.0.0-all.jar validate
         language: system
         types: [java]
 ```
@@ -394,7 +396,7 @@ Doclint reports missing tags during a build. JavaCodeCommenter also writes the m
 - [ ] Field and enum-constant Javadoc
 - [ ] Type-parameter (`@param <T>`) checks
 - [x] Gaps marked `TODO(javacodecommenter)` instead of guessed, and an interactive `review` command
-- [ ] Publish to Maven Central; Maven and Gradle plugins
+- [ ] Publish to Maven Central (release setup ready); Maven and Gradle plugins
 - [ ] IntelliJ and VS Code extensions
 - [ ] HTML coverage report
 
@@ -408,6 +410,30 @@ Built by **Nabasa Amos** (AmosQuety), author of the Python equivalent, [PyCodeCo
 - **GitHub**: [AmosQuety](https://github.com/AmosQuety)
 
 ---
+
+## Cutting a Release
+
+Releases go to the [Maven Central Portal](https://central.sonatype.com/) from GitHub Actions. The repository needs four secrets (Settings → Secrets and variables → Actions):
+
+| Secret | What it holds |
+|---|---|
+| `CENTRAL_USERNAME` | The username of a Central Portal user token |
+| `CENTRAL_PASSWORD` | The password of that token |
+| `GPG_PRIVATE_KEY` | The ASCII-armoured signing key: `gpg --armor --export-secret-keys 9ABCE33067E37B09` |
+| `GPG_PASSPHRASE` | That key's passphrase |
+
+To release:
+
+1. Set the version in `pom.xml` (for example `1.1.0`, no `-SNAPSHOT`), move the `[Unreleased]` notes in `CHANGELOG.md` under that version, and merge to `main`.
+2. Tag the commit and push the tag:
+   ```bash
+   git tag v1.1.0
+   git push origin v1.1.0
+   ```
+3. The [Release workflow](.github/workflows/release.yml) checks that the tag matches the version, runs the tests, signs the library JAR, the sources JAR, the Javadoc JAR, the CLI JAR and the POM with the GPG key, uploads them to the Central Portal, and attaches the CLI JAR to a GitHub release.
+4. `autoPublish` is off, so the upload waits in the Central Portal under **Deployments**. Check it there, then press **Publish**. A version on Maven Central can never be changed or deleted, so a mistake means releasing a new version.
+
+To check the signed build locally without uploading anything: `mvn -P release verify` (needs the key in your local GPG keyring and `MAVEN_GPG_PASSPHRASE` set).
 
 ## License
 
