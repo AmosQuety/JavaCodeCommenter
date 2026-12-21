@@ -29,14 +29,14 @@ jobs:
         run: mvn -B clean package
 
       - name: Validate the tool's own Javadoc
-        run: java -jar target/javacodecommenter-*[0-9].jar validate src/main/java
+        run: java -jar target/javacodecommenter-*-all.jar validate src/main/java
 
       - name: Require full Javadoc coverage of the tool's own source
-        run: java -jar target/javacodecommenter-*[0-9].jar coverage src/main/java --strict --fail-below 100
+        run: java -jar target/javacodecommenter-*-all.jar coverage src/main/java --strict --fail-below 100
 
       - name: Upload JAR
         if: matrix.java == '17'
         uses: actions/upload-artifact@v4
         with:
           name: javacodecommenter-jar
-          path: target/javacodecommenter-*[0-9].jar
+          path: target/javacodecommenter-*-all.jar

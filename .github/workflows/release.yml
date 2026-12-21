@@ -1,7 +1,11 @@
 name: Release
 
-# Runs only when a version tag such as v1.1.0 is pushed. It builds the JAR, checks
-# that the tag matches the version in pom.xml, and attaches the JAR to a GitHub release.
+# Runs only when a version tag such as v1.0.0 is pushed. It checks that the tag matches the
+# version in pom.xml, signs every artifact and uploads it to the Maven Central Portal, then
+# attaches the runnable CLI JAR to a GitHub release.
+#
+# Needs four repository secrets: CENTRAL_USERNAME and CENTRAL_PASSWORD (a Central Portal
+# user token), GPG_PRIVATE_KEY (the ASCII-armoured private key) and GPG_PASSPHRASE.
 on:
   push:
     tags: [ 'v*' ]
@@ -15,14 +19,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Imports the signing key and writes a settings.xml whose "central" server reads the
+      # token from environment variables, so no secret is ever written to a file or the log.
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
           cache: maven
-
-      - name: Build and test
-        run: mvn -B clean package
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
       - name: Check the tag matches the project version
         run: |
@@ -32,7 +40,14 @@ jobs:
             exit 1
           fi
 
+      - name: Build, sign and upload to Maven Central
+        run: mvn -B -P release deploy
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" target/javacodecommenter-*[0-9].jar --title "${GITHUB_REF_NAME}" --generate-notes
+        run: gh release create "${GITHUB_REF_NAME}" target/javacodecommenter-*-all.jar --title "${GITHUB_REF_NAME}" --generate-notes
