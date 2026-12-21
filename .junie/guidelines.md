@@ -13,7 +13,7 @@ a published Python package by the same author (Nabasa Amos / AmosQuety).
 ## Project Coordinates
 - Group ID: io.github.amosquety (Maven Central namespace; Java packages stay com.amosquety.javacodecommenter)
 - Artifact ID: javacodecommenter
-- Version: 1.0.0
+- Version: 1.1.0
 - Main class: com.amosquety.javacodecommenter.cli.Main
 - Java version: 17 (LTS)
 - Build tool: Maven

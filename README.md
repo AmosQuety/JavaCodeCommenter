@@ -142,15 +142,15 @@ Build a runnable JAR from source (requires JDK 17+ and Maven):
 git clone https://github.com/AmosQuety/JavaCodeCommenter.git
 cd JavaCodeCommenter
 mvn clean package
-java -jar target/javacodecommenter-1.0.0-all.jar --help
+java -jar target/javacodecommenter-1.1.0-all.jar --help
 ```
 
-The build makes two JARs: `javacodecommenter-1.0.0-all.jar` is the runnable command-line tool with everything bundled, and `javacodecommenter-1.0.0.jar` is the plain library JAR for use as a dependency.
+The build makes two JARs: `javacodecommenter-1.1.0-all.jar` is the runnable command-line tool with everything bundled, and `javacodecommenter-1.1.0.jar` is the plain library JAR for use as a dependency.
 
 For convenience, alias the invocation as `javacc`:
 
 ```bash
-alias javacc='java -jar /path/to/target/javacodecommenter-1.0.0-all.jar'
+alias javacc='java -jar /path/to/target/javacodecommenter-1.1.0-all.jar'
 ```
 
 ---
@@ -260,7 +260,7 @@ Once a version is on Maven Central, add it as a dependency (the Java packages st
 <dependency>
     <groupId>io.github.amosquety</groupId>
     <artifactId>javacodecommenter</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
@@ -339,7 +339,7 @@ repos:
     hooks:
       - id: validate-javadoc
         name: Validate Javadoc
-        entry: java -jar /path/to/javacodecommenter-1.0.0-all.jar validate
+        entry: java -jar /path/to/javacodecommenter-1.1.0-all.jar validate
         language: system
         types: [java]
 ```
